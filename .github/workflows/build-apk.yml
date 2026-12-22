@@ -30,12 +30,15 @@ jobs:
           import OneSignal from '@onesignal/capacitor-plugin';
           const btn = document.getElementById('entrar');
           btn.addEventListener('click', async () => {
-            try {
-              await OneSignal.initialize({ appId: '921b205a-644f-4541-9bf7-8d8ee55c4ac2' });
-              await OneSignal.Notifications.requestPermission(true);
-            } catch (e) {}
-            window.location.href = 'https://juanchs054-eng.github.io/Masas-Don-Ruben/clientes/clientes.html';
-          });
+            try{
+  await OneSignal.initialize({ appId: '921b205a-644f-4541-9bf7-8d8ee55c4ac2' });
+  const ok = await OneSignal.Notifications.requestPermission(true);
+  alert('Permiso OneSignal: ' + ok);
+  await new Promise(r => setTimeout(r, 8000));
+}catch(e){
+  alert('Error OneSignal: ' + (e && e.message ? e.message : e));
+}
+location.href='https://juanchs054-eng.github.io/Masas-Don-Ruben/clientes/clientes.html';
           EOF
           cat > www/index.html <<'EOF'
           <!DOCTYPE html>
