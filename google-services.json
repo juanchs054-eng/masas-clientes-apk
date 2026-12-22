@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "621394265300",
+    "project_id": "masas-don-ruben",
+    "storage_bucket": "masas-don-ruben.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:621394265300:android:6d09fa68da5681e00e2741",
+        "android_client_info": {
+          "package_name": "com.masasdonruben.clientes"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCPxJIf3JDnpyNrvlHOdCxQY5Kmn8ku3-E"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
