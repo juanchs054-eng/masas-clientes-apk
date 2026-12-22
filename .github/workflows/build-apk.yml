@@ -38,7 +38,7 @@ jobs:
           </html>
           HTML
           cat > src/main.js <<'JS'
-          import { OneSignal } from '@onesignal/capacitor-plugin';
+          import OneSignal from '@onesignal/capacitor-plugin';
           const btn = document.getElementById('btn');
           btn.addEventListener('click', async () => {
             btn.textContent = 'Entrando...';
