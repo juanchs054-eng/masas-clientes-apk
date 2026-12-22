@@ -15,8 +15,8 @@ jobs:
       - name: Crear proyecto Capacitor
         run: |
           npm init -y
-          npm install @capacitor/core @capacitor/cli @capacitor/android @onesignal/capacitor-plugin
-          mkdir -p www
+          npm install @capacitor/core @capacitor/cli @capacitor/android @onesignal/capacitor-plugin esbuild
+          mkdir -p www src
           cat > www/index.html <<'HTML'
           <!DOCTYPE html>
           <html lang="es">
@@ -37,7 +37,7 @@ jobs:
           </body>
           </html>
           HTML
-          cat > www/main.js <<'JS'
+          cat > src/main.js <<'JS'
           import { OneSignal } from '@onesignal/capacitor-plugin';
           const btn = document.getElementById('btn');
           btn.addEventListener('click', async () => {
@@ -53,6 +53,7 @@ jobs:
             location.href='https://juanchs054-eng.github.io/Masas-Don-Ruben/clientes/clientes.html';
           });
           JS
+          npx esbuild src/main.js --bundle --outfile=www/main.js --format=iife
           cat > capacitor.config.json <<'JSON'
           {
             "appId": "com.masasdonruben.clientes",
