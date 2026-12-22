@@ -1,0 +1,102 @@
+name: Build APK Clientes
+on:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Crear proyecto Capacitor
+        run: |
+          npm init -y
+          npm install @capacitor/core @capacitor/android @onesignal/capacitor-plugin
+          npm install -D @capacitor/cli esbuild
+          mkdir -p www
+          cat > capacitor.config.json <<'EOF'
+          {
+            "appId": "com.masasdonruben.clientes",
+            "appName": "Masas Don Rubén",
+            "webDir": "www"
+          }
+          EOF
+          cat > www/main.js <<'EOF'
+          import OneSignal from '@onesignal/capacitor-plugin';
+          const btn = document.getElementById('entrar');
+          btn.addEventListener('click', async () => {
+            try {
+              await OneSignal.initialize({ appId: '921b205a-644f-4541-9bf7-8d8ee55c4ac2' });
+              await OneSignal.Notifications.requestPermission(true);
+            } catch (e) {}
+            window.location.href = 'https://juanchs054-eng.github.io/Masas-Don-Ruben/clientes/clientes.html';
+          });
+          EOF
+          cat > www/index.html <<'EOF'
+          <!DOCTYPE html>
+          <html lang="es">
+          <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+          <title>Masas Don Rubén</title></head>
+          <body style="font-family:sans-serif;text-align:center;padding:40px 20px;background:#fff8f0">
+          <h1>Masas Don Rubén</h1>
+          <p>Activa las notificaciones para escuchar cuando tu pedido sea confirmado o cancelado.</p>
+          <button id="entrar" style="font-size:20px;padding:16px 28px;border:0;border-radius:12px;background:#e65100;color:#fff">Activar notificaciones y entrar</button>
+          <script src="bundle.js"></script>
+          </body></html>
+          EOF
+          npx esbuild www/main.js --bundle --outfile=www/bundle.js
+          npx cap add android
+      - name: Canales con voz y audios
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          mkdir -p android/app/src/main/res/raw
+          ffmpeg -y -i supedidofueconfirmado.aac android/app/src/main/res/raw/pedido_confirmado.mp3
+          ffmpeg -y -i supedidofuecancelado.aac android/app/src/main/res/raw/pedido_cancelado.mp3
+          MAIN=android/app/src/main/java/com/masasdonruben/clientes/MainActivity.java
+          cat > $MAIN <<'EOF'
+          package com.masasdonruben.clientes;
+          import android.app.NotificationChannel;
+          import android.app.NotificationManager;
+          import android.media.AudioAttributes;
+          import android.net.Uri;
+          import android.os.Build;
+          import android.os.Bundle;
+          import com.getcapacitor.BridgeActivity;
+          public class MainActivity extends BridgeActivity {
+            @Override public void onCreate(Bundle savedInstanceState) {
+              super.onCreate(savedInstanceState);
+              if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                NotificationManager nm = getSystemService(NotificationManager.class);
+                crearCanal(nm, "pedidos_confirmados", "Pedidos confirmados", R.raw.pedido_confirmado);
+                crearCanal(nm, "pedidos_cancelados", "Pedidos cancelados", R.raw.pedido_cancelado);
+              }
+            }
+            private void crearCanal(NotificationManager nm, String id, String nombre, int sonido) {
+              NotificationChannel canal = new NotificationChannel(id, nombre, NotificationManager.IMPORTANCE_HIGH);
+              Uri uri = Uri.parse("android.resource://" + getPackageName() + "/" + sonido);
+              AudioAttributes attrs = new AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build();
+              canal.setSound(uri, attrs);
+              canal.enableVibration(true);
+              canal.setVibrationPattern(new long[]{0, 400, 200, 400});
+              nm.createNotificationChannel(canal);
+            }
+          }
+          EOF
+          if [ -f google-services.json ]; then cp google-services.json android/app/google-services.json; fi
+          npx cap sync android
+      - name: Compilar APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: masas-clientes-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
