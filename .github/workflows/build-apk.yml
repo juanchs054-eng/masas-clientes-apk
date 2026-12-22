@@ -7,91 +7,61 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: '20'
       - uses: actions/setup-java@v4
         with:
-          distribution: temurin
-          java-version: 21
+          distribution: 'temurin'
+          java-version: '17'
       - name: Crear proyecto Capacitor
         run: |
           npm init -y
-          npm install @capacitor/core @capacitor/android @onesignal/capacitor-plugin
-          npm install -D @capacitor/cli esbuild
+          npm install @capacitor/core @capacitor/cli @capacitor/android @onesignal/capacitor-plugin
           mkdir -p www
-          cat > capacitor.config.json <<'EOF'
+          cat > www/index.html <<'HTML'
+          <!DOCTYPE html>
+          <html lang="es">
+          <head>
+          <meta charset="UTF-8">
+          <meta name="viewport" content="width=device-width, initial-scale=1">
+          <title>Masas Don Rubén</title>
+          <style>
+            body{font-family:sans-serif;text-align:center;padding:40px 20px;background:#fff8f0}
+            button{background:#e65100;color:#fff;border:none;padding:16px 24px;font-size:18px;border-radius:12px}
+          </style>
+          </head>
+          <body>
+          <h2>Masas Don Rubén</h2>
+          <p>Activa las notificaciones para recibir avisos de tus pedidos.</p>
+          <button id="btn">Activar notificaciones y entrar</button>
+          <script src="main.js"></script>
+          </body>
+          </html>
+          HTML
+          cat > www/main.js <<'JS'
+          import { OneSignal } from '@onesignal/capacitor-plugin';
+          const btn = document.getElementById('btn');
+          btn.addEventListener('click', async () => {
+            btn.textContent = 'Entrando...';
+            try{
+              await OneSignal.initialize({ appId: '921b205a-644f-4541-9bf7-8d8ee55c4ac2' });
+              const ok = await OneSignal.Notifications.requestPermission(true);
+              alert('Permiso OneSignal: ' + ok);
+              await new Promise(r => setTimeout(r, 8000));
+            }catch(e){
+              alert('Error OneSignal: ' + (e && e.message ? e.message : e));
+            }
+            location.href='https://juanchs054-eng.github.io/Masas-Don-Ruben/clientes/clientes.html';
+          });
+          JS
+          cat > capacitor.config.json <<'JSON'
           {
             "appId": "com.masasdonruben.clientes",
             "appName": "Masas Don Rubén",
             "webDir": "www"
           }
-          EOF
-          cat > www/main.js <<'EOF'
-          import OneSignal from '@onesignal/capacitor-plugin';
-          const btn = document.getElementById('entrar');
-          btn.addEventListener('click', async () => {
-            try{
-  await OneSignal.initialize({ appId: '921b205a-644f-4541-9bf7-8d8ee55c4ac2' });
-  const ok = await OneSignal.Notifications.requestPermission(true);
-  alert('Permiso OneSignal: ' + ok);
-  await new Promise(r => setTimeout(r, 8000));
-}catch(e){
-  alert('Error OneSignal: ' + (e && e.message ? e.message : e));
-}
-location.href='https://juanchs054-eng.github.io/Masas-Don-Ruben/clientes/clientes.html';
-          EOF
-          cat > www/index.html <<'EOF'
-          <!DOCTYPE html>
-          <html lang="es">
-          <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-          <title>Masas Don Rubén</title></head>
-          <body style="font-family:sans-serif;text-align:center;padding:40px 20px;background:#fff8f0">
-          <h1>Masas Don Rubén</h1>
-          <p>Activa las notificaciones para escuchar cuando tu pedido sea confirmado o cancelado.</p>
-          <button id="entrar" style="font-size:20px;padding:16px 28px;border:0;border-radius:12px;background:#e65100;color:#fff">Activar notificaciones y entrar</button>
-          <script src="bundle.js"></script>
-          </body></html>
-          EOF
-          npx esbuild www/main.js --bundle --outfile=www/bundle.js
+          JSON
           npx cap add android
-      - name: Canales con voz y audios
-        run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
-          mkdir -p android/app/src/main/res/raw
-          ffmpeg -y -i supedidofueconfirmado.aac android/app/src/main/res/raw/pedido_confirmado.mp3
-          ffmpeg -y -i supedidofuecancelado.aac android/app/src/main/res/raw/pedido_cancelado.mp3
-          MAIN=android/app/src/main/java/com/masasdonruben/clientes/MainActivity.java
-          cat > $MAIN <<'EOF'
-          package com.masasdonruben.clientes;
-          import android.app.NotificationChannel;
-          import android.app.NotificationManager;
-          import android.media.AudioAttributes;
-          import android.net.Uri;
-          import android.os.Build;
-          import android.os.Bundle;
-          import com.getcapacitor.BridgeActivity;
-          public class MainActivity extends BridgeActivity {
-            @Override public void onCreate(Bundle savedInstanceState) {
-              super.onCreate(savedInstanceState);
-              if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                NotificationManager nm = getSystemService(NotificationManager.class);
-                crearCanal(nm, "pedidos_confirmados", "Pedidos confirmados", R.raw.pedido_confirmado);
-                crearCanal(nm, "pedidos_cancelados", "Pedidos cancelados", R.raw.pedido_cancelado);
-              }
-            }
-            private void crearCanal(NotificationManager nm, String id, String nombre, int sonido) {
-              NotificationChannel canal = new NotificationChannel(id, nombre, NotificationManager.IMPORTANCE_HIGH);
-              Uri uri = Uri.parse("android.resource://" + getPackageName() + "/" + sonido);
-              AudioAttributes attrs = new AudioAttributes.Builder()
-                .setUsage(AudioAttributes.USAGE_NOTIFICATION)
-                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build();
-              canal.setSound(uri, attrs);
-              canal.enableVibration(true);
-              canal.setVibrationPattern(new long[]{0, 400, 200, 400});
-              nm.createNotificationChannel(canal);
-            }
-          }
-          EOF
-          if [ -f google-services.json ]; then cp google-services.json android/app/google-services.json; fi
+          cp google-services.json android/app/google-services.json
           npx cap sync android
       - name: Compilar APK
         run: |
