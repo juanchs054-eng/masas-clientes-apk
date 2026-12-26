@@ -1,0 +1,121 @@
+name: Build APK Mensajero
+on: [workflow_dispatch]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+      - name: Crear proyecto Capacitor
+        run: |
+          npm init -y
+          npm install @capacitor/core @capacitor/cli @capacitor/android @onesignal/capacitor-plugin esbuild
+          mkdir -p www src
+          cat > www/index.html <<'HTML'
+          <!DOCTYPE html>
+          <html lang="es">
+          <head>
+          <meta charset="UTF-8">
+          <meta name="viewport" content="width=device-width, initial-scale=1">
+          <title>Masas Mensajero</title>
+          <style>
+            body{font-family:sans-serif;text-align:center;padding:40px 20px;background:#fff8f0}
+          </style>
+          </head>
+          <body>
+          <h2>Masas Don Rubén Mensajero</h2>
+          <p>Entrando...</p>
+          <script src="main.js"></script>
+          </body>
+          </html>
+          HTML
+          cat > src/main.js <<'JS'
+          import OneSignal from '@onesignal/capacitor-plugin';
+          const DESTINO = 'https://juanchs054-eng.github.io/Masas-Don-Ruben/mensajero/mensajero.html';
+          function entrar(apkId){
+            location.replace(DESTINO + (apkId ? '?apkId=' + encodeURIComponent(apkId) : ''));
+          }
+          async function sacarIdNativo(){
+            for(let i=0;i<10;i++){
+              try{
+                const ps = OneSignal.User.pushSubscription;
+                let id = ps && ps.id;
+                if(!id && ps && ps.getIdAsync) id = await ps.getIdAsync();
+                if(!id && ps && ps.getId) id = await ps.getId();
+                if(id) return id;
+              }catch(e){}
+              await new Promise(r => setTimeout(r, 500));
+            }
+            return '';
+          }
+          (async () => {
+            let apkId = localStorage.getItem('apkId') || '';
+            try{
+              await OneSignal.initialize('921b205a-644f-4541-9bf7-8d8ee55c4ac2');
+              let permiso = false;
+              try{ permiso = await OneSignal.Notifications.hasPermission(); }catch(e){}
+              if(permiso && apkId){ entrar(apkId); return; }
+              if(!permiso) await OneSignal.Notifications.requestPermission(true);
+              await OneSignal.User.addTag('tipo', 'mensajero');
+              apkId = await sacarIdNativo() || apkId;
+              if(apkId) localStorage.setItem('apkId', apkId);
+            }catch(e){}
+            entrar(apkId);
+          })();
+          JS
+          npx esbuild src/main.js --bundle --outfile=www/main.js --format=iife
+          cat > capacitor.config.json <<'JSON'
+          {
+            "appId": "com.masasdonruben.mensajero",
+            "appName": "Masas Mensajero",
+            "webDir": "www",
+            "server": {
+              "allowNavigation": ["juanchs054-eng.github.io"]
+            }
+          }
+          JSON
+          npx cap add android
+          cp google-services-mensajero.json android/app/google-services.json
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg && mkdir -p android/app/src/main/res/raw
+          ffmpeg -y -i nuevo-pedido-recibido.mp3 android/app/src/main/res/raw/nuevo_pedido_recibido.mp3
+          mkdir -p android/app/src/main/java/com/masasdonruben/mensajero
+          cat > android/app/src/main/java/com/masasdonruben/mensajero/MainActivity.java <<'JAVA'
+          package com.masasdonruben.mensajero;
+          import android.app.NotificationChannel;
+          import android.app.NotificationManager;
+          import android.media.AudioAttributes;
+          import android.net.Uri;
+          import android.os.Build;
+          import android.os.Bundle;
+          import com.getcapacitor.BridgeActivity;
+          public class MainActivity extends BridgeActivity {
+            @Override public void onCreate(Bundle savedInstanceState) {
+              super.onCreate(savedInstanceState);
+              if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                NotificationManager nm = getSystemService(NotificationManager.class);
+                NotificationChannel canal = new NotificationChannel("pedidos_mensajero", "Pedidos para entregar", NotificationManager.IMPORTANCE_HIGH);
+                Uri uri = Uri.parse("android.resource://" + getPackageName() + "/raw/nuevo_pedido_recibido");
+                AudioAttributes attrs = new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build();
+                canal.setSound(uri, attrs);
+                canal.enableVibration(true);
+                nm.createNotificationChannel(canal);
+              }
+            }
+          }
+          JAVA
+          npx cap sync android
+      - name: Compilar APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: masas-mensajero-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
