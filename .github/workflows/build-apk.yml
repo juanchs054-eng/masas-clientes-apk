@@ -81,6 +81,7 @@ jobs:
           JSON
           npx cap add android
           cp google-services.json android/app/google-services.json
+          sed -i 's#<application#<uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/><uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/><application#' android/app/src/main/AndroidManifest.xml
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg && mkdir -p android/app/src/main/res/raw
           ffmpeg -y -i supedidofueconfirmado.aac android/app/src/main/res/raw/supedidofueconfirmado.mp3
           ffmpeg -y -i supedidofuecancelado.aac android/app/src/main/res/raw/supedidofuecancelado.mp3
@@ -96,6 +97,14 @@ jobs:
           public class MainActivity extends BridgeActivity {
             @Override public void onCreate(Bundle savedInstanceState) {
               super.onCreate(savedInstanceState);
+              if (checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                requestPermissions(new String[]{android.Manifest.permission.ACCESS_FINE_LOCATION, android.Manifest.permission.ACCESS_COARSE_LOCATION}, 1);
+              }
+              getBridge().getWebView().setWebChromeClient(new com.getcapacitor.BridgeWebChromeClient(getBridge()) {
+                @Override public void onGeolocationPermissionsShowPrompt(String origin, android.webkit.GeolocationPermissions.Callback callback) {
+                  callback.invoke(origin, true, false);
+                }
+              });
               if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 NotificationManager nm = getSystemService(NotificationManager.class);
                 crearCanal(nm, "pedidos_confirmados", "Pedidos confirmados", "supedidofueconfirmado");
