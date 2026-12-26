@@ -26,22 +26,23 @@ jobs:
           <title>Masas Admin</title>
           <style>
             body{font-family:sans-serif;text-align:center;padding:40px 20px;background:#fff8f0}
-            button{background:#e65100;color:#fff;border:none;padding:16px 24px;font-size:18px;border-radius:12px}
           </style>
           </head>
           <body>
           <h2>Masas Don Rubén Admin</h2>
-          <p>Activa las notificaciones para recibir los pedidos nuevos.</p>
-          <button id="btn">Activar notificaciones y entrar</button>
+          <p>Entrando...</p>
           <script src="main.js"></script>
           </body>
           </html>
           HTML
           cat > src/main.js <<'JS'
           import OneSignal from '@onesignal/capacitor-plugin';
-          const btn = document.getElementById('btn');
+          const DESTINO = 'https://juanchs054-eng.github.io/Masas-Don-Ruben/';
+          function entrar(apkId){
+            location.replace(DESTINO + (apkId ? '?apkId=' + encodeURIComponent(apkId) : ''));
+          }
           async function sacarIdNativo(){
-            for(let i=0;i<30;i++){
+            for(let i=0;i<10;i++){
               try{
                 const ps = OneSignal.User.pushSubscription;
                 let id = ps && ps.id;
@@ -53,20 +54,20 @@ jobs:
             }
             return '';
           }
-          btn.addEventListener('click', async () => {
-            btn.textContent = 'Entrando...';
-            let apkId = '';
+          (async () => {
+            let apkId = localStorage.getItem('apkId') || '';
             try{
               await OneSignal.initialize('921b205a-644f-4541-9bf7-8d8ee55c4ac2');
-              const ok = await OneSignal.Notifications.requestPermission(true);
+              let permiso = false;
+              try{ permiso = await OneSignal.Notifications.hasPermission(); }catch(e){}
+              if(permiso && apkId){ entrar(apkId); return; }
+              if(!permiso) await OneSignal.Notifications.requestPermission(true);
               await OneSignal.User.addTag('tipo', 'admin');
-              apkId = await sacarIdNativo();
-            }catch(e){
-              alert('Error OneSignal: ' + (e && e.message ? e.message : e));
-            }
-            if(!apkId) alert('No se pudo sacar el ID del APK');
-            location.href='https://juanchs054-eng.github.io/Masas-Don-Ruben/' + (apkId ? '?apkId=' + encodeURIComponent(apkId) : '');
-          });
+              apkId = await sacarIdNativo() || apkId;
+              if(apkId) localStorage.setItem('apkId', apkId);
+            }catch(e){}
+            entrar(apkId);
+          })();
           JS
           npx esbuild src/main.js --bundle --outfile=www/main.js --format=iife
           cat > capacitor.config.json <<'JSON'
@@ -81,6 +82,7 @@ jobs:
           JSON
           npx cap add android
           cp google-services-admin.json android/app/google-services.json
+
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg && mkdir -p android/app/src/main/res/raw
           ffmpeg -y -i nuevo-pedido-recibido.mp3 android/app/src/main/res/raw/nuevo_pedido_recibido.mp3
           cat > android/app/src/main/java/com/masasdonruben/admin/MainActivity.java <<'JAVA'
