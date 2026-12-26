@@ -80,7 +80,7 @@ jobs:
           }
           JSON
           npx cap add android
-          cp google-services.json android/app/google-services.json
+          cp google-services-admin.json android/app/google-services.json
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg && mkdir -p android/app/src/main/res/raw
           ffmpeg -y -i nuevo-pedido-recibido.mp3 android/app/src/main/res/raw/nuevo_pedido_recibido.mp3
           cat > android/app/src/main/java/com/masasdonruben/admin/MainActivity.java <<'JAVA'
